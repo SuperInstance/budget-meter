@@ -93,7 +93,7 @@ asserted separately (`tests/vacuity.rs::c1` and
   escrow.spent`.
 - Zero third-party dependencies beyond our own crates.
   `#![forbid(unsafe_code)]`, `#![warn(missing_docs)]`, MSRV 1.70, edition
-  2021, `publish = false`.
+  2021, `publish = false` at the build session; subsequently published on crates.io (max 0.2.0 at this prose correction).
 - Constants: action kinds `meter-charge`, `meter-degrade`,
   `meter-refusal`, `meter-rejection`, `meter-refund`,
   `meter-quarantine`; the line-item payload tag `BLMT1`; the certificate
@@ -104,7 +104,7 @@ asserted separately (`tests/vacuity.rs::c1` and
 
 `budget-meter` verified FREE on crates.io at build time (2026-12-30:
 `crates.io/api/v1/crates/budget-meter` → **HTTP 404**; a 404 is a free
-name). `escrow-budget` → HTTP 200, published (versions 0.1.0 and 0.1.1),
+name). Subsequently published on crates.io (max 0.2.0 at this prose correction). `escrow-budget` → HTTP 200, published (versions 0.1.0 and 0.1.1),
 `rust-version = "1.70"` — so it is COMPOSED BY VERSION, not mapped
 without depending.
 
@@ -316,7 +316,7 @@ between runs.
 - **[unverified]** Cross-substrate determinism (the integer-determinism
   island) — out of scope for this crate.
 - **[unverified]** Publication, repo-from-tarball build and the repository
-  commit: `publish = false` and the root gates and publishes.
+  commit: `publish = false` at that session and the root gates and publishes. Subsequently published on crates.io (max 0.2.0 at this prose correction).
 
 ## 13. What is NOT in this crate
 
@@ -452,8 +452,8 @@ graph resolved.
   written onto the chain, so existing receipt consumers keep the
   published bytes.
 - **[design]** Dynamic scope names. No side-table shipped.
-- **[unverified]** Publication of 0.2.0. crates.io `budget-meter`
-  max version remains 0.1.0. Root gates and publishes.
+- **[unverified]** Publication of 0.2.0 at that session. crates.io `budget-meter`
+  max version remained 0.1.0 then. Root gates and publishes. 0.2.0 was subsequently published on crates.io (max 0.2.0 at this prose correction).
 - **[unverified]** A published niche-lineage release that pins
   budget-meter 0.2.0. No such release exists. The 14/14 source-compat
   run used scratch pin relaxations, disclosed above.
