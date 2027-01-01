@@ -9,16 +9,17 @@
 //! | [`Decision::Degraded`] | 0 | `Refuse(Budget)` | it did not fit; a reduced charge was admitted |
 //! | [`Decision::Refused`] | -1 | `Refuse(Budget)` or `Refuse(Infeasible)` | it did not fit and nothing was admitted |
 //!
-//! Both over-budget outcomes map onto `Refusal::Budget`, and that is
-//! deliberate: honest-core's closed vocabulary has no code for "admitted in
-//! part", and the family rule is that a new refusal kind is a new minor
-//! version of `honest-core`, never an ad-hoc string. So the *request as
-//! stated* — which really did exceed the usable headroom — is reported as
-//! the budget refusal it is, while the amount that was actually admitted
-//! stays in this crate's own decision and in the receipt's payload. See
-//! `DISCOVERY.md` for the full argument.
+//! Both over-budget outcomes still map onto `Refusal::Budget` through
+//! [`Decision::to_verdict`]. That mapping is the published 0.1.0 contract,
+//! and the receipts still use it, so the chain bytes do not move.
+//!
+//! honest-core 0.1.3 adds `Admission::PartiallyAdmitted`. [`Decision::to_admission`]
+//! is the additive path: a degrade with a positive charge and a positive
+//! overspend reports the charge that was drawn, the overspend, and
+//! `Refusal::Budget`. It is never an acceptance. A degrade with zero
+//! overspend is not a partial admission.
 
-use honest_core::{Cert, Refusal, Value, Verdict};
+use honest_core::{Admission, Cert, Refusal, Value, Verdict};
 
 use crate::scope::ScopeId;
 
@@ -33,6 +34,9 @@ pub const OVERSPEND_RULE: &str = "budget-meter/overspend";
 
 /// The composition-rule slot value for a refusal that admitted a reduction.
 pub const DEGRADE_RULE: &str = "budget-meter/degrade";
+
+/// The certificate kind of the portion a degrade actually drew.
+pub const CHARGED_CERT_KIND: &str = "budget-meter/charged";
 
 /// What to do with a dispatch that does not fit the remaining allowance.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -119,11 +123,54 @@ impl Decision {
         }
     }
 
+    /// The honest-core admission this maps to.
+    ///
+    /// `Admitted` and `Refused` become the published verdicts.
+    /// A `Degraded` decision with a positive charge and a positive
+    /// overspend becomes `PartiallyAdmitted`: the admitted portion is the
+    /// charge that was drawn, the refused portion is the overspend, and
+    /// the refusal kind is `Budget`. That admission is never an
+    /// acceptance.
+    ///
+    /// `None` when the decision is not a partial admission: a degrade
+    /// whose overspend is zero, or whose charge is zero. Those values are
+    /// not reported as partial.
+    pub fn to_admission(&self) -> Option<Admission> {
+        match self {
+            Self::Admitted { .. } | Self::Refused { .. } => {
+                Some(Admission::Decided(self.to_verdict()))
+            }
+            Self::Degraded {
+                requested, charged, ..
+            } => {
+                let overspend = requested.checked_sub(*charged)?;
+                if *charged == 0 || overspend == 0 {
+                    return None;
+                }
+                let admitted = Cert {
+                    kind: CHARGED_CERT_KIND,
+                    unit: OVERSPEND_CERT_UNIT,
+                    bound: Value::int(*charged as i64),
+                    rule: Some(DEGRADE_RULE),
+                };
+                let refused = Cert {
+                    kind: OVERSPEND_CERT_KIND,
+                    unit: OVERSPEND_CERT_UNIT,
+                    bound: Value::int(overspend as i64),
+                    rule: Some(DEGRADE_RULE),
+                };
+                Admission::partial(admitted, refused, Refusal::Budget)
+            }
+        }
+    }
+
     /// The honest-core verdict this maps to.
     ///
     /// The mapping is the family's: no ad-hoc strings, the closed refusal
     /// vocabulary only, and the certificate's bound carries the overspend in
     /// quanta so the receipt *names* the number that stopped the dispatch.
+    /// Receipts still use this mapping. A degrade remains
+    /// `Refuse(Refusal::Budget)` on the chain.
     pub fn to_verdict(&self) -> Verdict {
         match self {
             Self::Admitted { .. } => Verdict::Accept,

@@ -42,6 +42,13 @@ refusal names it.
 answer says it was degraded and the receipt binds the reduction. All the
 arithmetic is integer — quanta in, quanta out, no rounding anywhere.
 
+The receipt still records a degrade as a budget refusal, which is the
+published mapping. A caller that wants the partial admission can ask
+`Decision::to_admission`: the charge that was drawn is the admitted
+portion, the overspend is the refused portion, and the reason is the
+budget refusal. That partial admission is not an acceptance. A degrade
+that overspent nothing is not reported as partial.
+
 ## Example
 
 ```rust
@@ -101,8 +108,8 @@ assert!(meter.verify_conservation().is_ok());
 
 ## Dependencies
 
-`receipt-ledger`, `honest-core` and `escrow-budget` — all from the same
-family, all resolved by version. No other dependencies.
+`receipt-ledger`, `honest-core` 0.1.3 and `escrow-budget` — all from the
+same family, all resolved by version. No other dependencies.
 
 ## License
 

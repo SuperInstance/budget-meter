@@ -37,7 +37,11 @@
 //!
 //! `Refused` is the default, and it is the answer the kill demands. A
 //! degraded dispatch is never silent either: the decision says it was
-//! degraded and the receipt binds the reduction.
+//! degraded and the receipt binds the reduction. The receipt still maps
+//! that degrade onto `Refuse(Budget)`. [`Decision::to_admission`] is the
+//! additive path that reports the same degrade as a partial admission:
+//! the charge that was drawn, the overspend, and the budget refusal. A
+//! partial admission is not an acceptance.
 //!
 //! ## Example
 //!
@@ -86,7 +90,7 @@ pub use line_item::{LineItem, LineKind};
 pub use meter::{Meter, POOL_AGENT};
 pub use scope::{Scope, ScopeId};
 
-pub use honest_core::{Anchor, Cert, Outcome, Refusal, Value, Verdict};
+pub use honest_core::{Admission, Anchor, Cert, Outcome, Refusal, Value, Verdict};
 pub use receipt_ledger::{Ledger, Receipt};
 
 #[cfg(doctest)]

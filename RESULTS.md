@@ -332,3 +332,128 @@ between runs.
   the resolution path yet).
 - No forensic view of a budget over time: that is receipt-explorer's
   organ, not this one's.
+
+## 14. budget-meter 0.2.0 — additive partial admission
+
+Sections 1–13 are the frozen 0.1.0 record. The 0.1.0 kill statement is
+not re-tuned. This section records the 0.2.0 candidate only.
+
+PRE-REGISTRATION NOTE: `PRE-REGISTRATION.md` was written and hashed
+before the first `cargo test` of this candidate. sha256
+`5ef3479068e850cd8d26229fd7ba1a6b51a1353d41c9153862c316ac102db81e`.
+The hash was re-checked after the gate runs and was unchanged. The
+kills below are the frozen statements. They were not rewritten.
+
+### 14.1 What 0.2.0 adds
+
+- **[measured]** `Decision::to_admission` reports a degrade with a
+  positive charge and a positive overspend as
+  `Admission::PartiallyAdmitted`. The admitted portion is the charge
+  that was drawn (`budget-meter/charged`, unit `quanta`, bound 100 on
+  the control degrade). The refused portion is the overspend
+  (`budget-meter/overspend`, unit `quanta`, bound 100). The refusal
+  kind is `Refusal::Budget`. Wire code `PARTIALLY-ADMITTED`.
+- **[measured]** `Decision::to_verdict` is unchanged. A degrade receipt
+  still carries `Refuse(Refusal::Budget)`. Published decision codes stay
+  `ADMITTED`, `DEGRADED`, and `REFUSED`.
+- **[measured]** The golden chain root stayed
+  `43ef689b2e48f04d6ea5e70174fea7151532dcc30634e526ab6699664020bbe3`.
+  `tests/golden.rs` passed 5/5 on stable and on MSRV. No golden moved.
+- **[design]** `Admitted` and `Refused` map through `to_admission` to
+  `Admission::Decided` of the published verdict. A degrade with zero
+  overspend, or with a zero charge, returns `None`.
+- **[design]** The honest-core dependency is `0.1.3`, resolved from
+  crates.io. Lock checksum of honest-core 0.1.3 is
+  `009141c9ad56f494840854990d55d5ad90279a1421c28c17f4b8a7de8e725be9`.
+- **[design]** A string side-table for dynamic scope names was not
+  added. Scope labels and receipt actors stay `&'static str`.
+
+### 14.2 [measured] Pre-registered kills
+
+Measured on 2027-01-01 under cargo 1.99.1 / rustc 1.99.1 and again
+under cargo 1.70.0 / rustc 1.70.0. Kill rate: **3/3** held.
+
+| kill | measured | denominator |
+|---|---|---|
+| K-CONSERVE | existing conservation suite passed; after a degraded dispatch, line-item sum, scope counters, and escrow buckets equalled `total_drawn() == 400`, and `verify_conservation` returned `Ok` | conservation suite 12/12; degrade conservation check 1/1 |
+| K-PARTIAL-NOT-ACCEPT | the control degrade returned `PartiallyAdmitted`; `accepted()` was false; `as_verdict()` was `None`; claiming `ACCEPT` was refused; `to_verdict` stayed `Refuse(Budget)` | 1/1 |
+| K-ZERO-OVERSPEND | `Degraded { requested: 100, charged: 100 }` returned `None`; a zero charge also returned `None` | 2/2 constructed non-partial degrades |
+
+The published 0.1.0 kill was re-run and not edited: kill suite 8/8.
+
+### 14.3 [measured] Test counts
+
+`cargo test --locked` (stable: cargo 1.99.1 / rustc 1.99.1) —
+**61/61** passed, 0 failed, 0 ignored:
+
+| target | tests |
+|---|---|
+| `src/lib.rs` unit tests | 9/9 |
+| `tests/admission.rs` | 4/4 |
+| `tests/conservation.rs` | 12/12 |
+| `tests/golden.rs` | 5/5 |
+| `tests/hierarchy.rs` | 7/7 |
+| `tests/kill.rs` | 8/8 |
+| `tests/vacuity.rs` | 14/14 |
+| doctests (`src/lib.rs` example + README) | 2/2 |
+| **total** | **61/61** |
+
+The same 61/61 passed under MSRV `cargo +1.70.0 test --locked`.
+0.1.0 was 57 tests; the four added tests are `tests/admission.rs`.
+
+### 14.4 [measured] Gates
+
+| gate | command | result |
+|---|---|---|
+| tests | `cargo test --locked` (stable 1.99.1) | 61/61 passed |
+| MSRV | `cargo +1.70.0 test --locked` | 61/61 passed |
+| lockfile integrity | sha256 of `Cargo.lock` before and after the MSRV run | `f2c8373f45c7c3133273f8366fd996d73ed1a6a360327621f398d70e0c34056b` before == after |
+| formatting | `cargo fmt --check` | exit 0 |
+| lints | `cargo +1.101.0 clippy --all-targets --locked -- -D warnings` | clean |
+| pre-registration | sha256 of `PRE-REGISTRATION.md` | `5ef3479068e850cd8d26229fd7ba1a6b51a1353d41c9153862c316ac102db81e` unchanged |
+| safety | `#![forbid(unsafe_code)]` | present in `src/lib.rs` |
+
+### 14.5 Blast radius — niche-lineage
+
+crates.io reverse dependencies of `budget-meter`: **1/1** is
+`niche-lineage` 0.1.0, requirement `=0.1.0`.
+[verified-by-fetch] from
+`https://crates.io/api/v1/crates/budget-meter/reverse_dependencies`.
+
+- **[measured]** `[patch.crates-io] budget-meter = { path = candidate }`
+  against the published niche-lineage pins did **not** select 0.2.0.
+  Cargo warned that the patch was unused. `cargo tree -i budget-meter`
+  showed `budget-meter v0.1.0`. The published suite still passed
+  **14/14** on that 0.1.0 graph. `cargo test --locked` failed because
+  the lock file would have to change; exit 101.
+- **[measured]** A scratch copy whose only manifest change was
+  `budget-meter` as a path to 0.2.0 failed to resolve. `relay-receipt`
+  0.1.1 requires `honest-core = "=0.1.2"`; budget-meter 0.2.0 requires
+  `honest-core = "^0.1.3"`. `relay-receipt` 0.2.0, live on crates.io,
+  still requires `honest-core = "=0.1.2"`.
+- **[measured]** A second scratch kept the niche-lineage source and
+  relaxed only those two pins: budget-meter as a path to 0.2.0, and
+  published relay-receipt 0.1.1 with its honest-core requirement
+  changed from `=0.1.2` to `=0.1.3`. That graph compiled
+  `budget-meter v0.2.0` and `honest-core v0.1.3`. niche-lineage tests
+  passed **14/14** on stable 1.99.1 and **14/14** on MSRV 1.70.0.
+  The estate niche-lineage tree was not edited.
+
+Published niche-lineage 0.1.0 cannot adopt budget-meter 0.2.0 until
+its `budget-meter = "=0.1.0"` pin and the relay-receipt
+`honest-core = "=0.1.2"` pin both move. The source itself matched
+`Decision::Admitted` against `Degraded | Refused` and passed once the
+graph resolved.
+
+### 14.6 What stayed [design] or unmeasured
+
+- **[design]** Receipts still record a degrade as `Refuse(Budget)`.
+  The partial admission is opt-in through `to_admission`. It is not
+  written onto the chain, so existing receipt consumers keep the
+  published bytes.
+- **[design]** Dynamic scope names. No side-table shipped.
+- **[unverified]** Publication of 0.2.0. crates.io `budget-meter`
+  max version remains 0.1.0. Root gates and publishes.
+- **[unverified]** A published niche-lineage release that pins
+  budget-meter 0.2.0. No such release exists. The 14/14 source-compat
+  run used scratch pin relaxations, disclosed above.
